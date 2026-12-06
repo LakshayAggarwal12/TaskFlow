@@ -15,6 +15,7 @@ import Skeleton from "../../components/ui/Skeleton";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import PriorityDot from "./PriorityDot";
+import { hasRole } from "../../lib/permissions";
 import { useToast } from "../../context/ToastContext";
 
 const REVIEW_BADGE = {
@@ -67,8 +68,16 @@ export default function TaskDrawer({ myRole }) {
         toast.success("Task deleted.");
         close();
       },
+      // Previously only success was handled, so a refused delete (403 for a
+      // member) did nothing visible at all.
+      onError: (err) => toast.error(err.response?.data?.message || "Couldn't delete this task."),
     });
   };
+
+  // Deleting needs admin. Hide the button only when we KNOW the role is lower:
+  // the Backlog, Sprint and Analytics pages open this drawer without a role, and
+  // admins must still see the button there (the server enforces it either way).
+  const canDelete = !myRole || hasRole(myRole, "admin");
 
   return (
     <AnimatePresence>
@@ -114,14 +123,16 @@ export default function TaskDrawer({ myRole }) {
                         {task.reviewStatus === "changes_requested" ? "Resubmit" : "Submit for Review"}
                       </Button>
                     )}
-                    <button
-                      onClick={handleDelete}
-                      aria-label="Delete task"
-                      title="Delete task"
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-status-danger hover:bg-status-danger/15 transition-colors duration-fast"
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                    {canDelete && (
+                      <button
+                        onClick={handleDelete}
+                        aria-label="Delete task"
+                        title="Delete task"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-status-danger hover:bg-status-danger/15 transition-colors duration-fast"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
                     <button
                       onClick={close}
                       aria-label="Close"

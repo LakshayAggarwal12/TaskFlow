@@ -3,6 +3,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const { resolvePreferences, sanitizePreferenceUpdate, mergePreferences } = require("../utils/notificationPrefs");
 const { buildTestEmail } = require("../utils/emailTemplates");
 const { sendEmail, isMailerConfigured } = require("../config/mailer");
+const { getMissingConfig, classifyMailError } = require("../utils/mailDiagnostics");
 
 const TEST_EMAIL_COOLDOWN_MS = 30 * 1000;
 const lastTestEmailAt = new Map(); // userId -> timestamp; fine for a single instance
@@ -42,8 +43,10 @@ const updateNotificationPreferences = asyncHandler(async (req, res) => {
 // @access  Private — sends a test message to the signed-in user's own address only
 const sendTestEmail = asyncHandler(async (req, res) => {
   if (!isMailerConfigured()) {
+    const missing = getMissingConfig();
     return res.status(503).json({
-      message: "Email isn't configured on the server yet. Set the SMTP_* and EMAIL_FROM variables in backend/.env.",
+      message: `Email isn't configured on the server yet. Missing: ${missing.join(", ")}. Add them to backend/.env (or your host's environment variables) and restart.`,
+      missing,
     });
   }
 
@@ -60,7 +63,8 @@ const sendTestEmail = asyncHandler(async (req, res) => {
   } catch (error) {
     // Unlike notification emails, here the user explicitly asked — so show them why it failed.
     lastTestEmailAt.delete(key);
-    return res.status(502).json({ message: `Couldn't send the test email: ${error.message}` });
+    const { kind, hint } = classifyMailError(error);
+    return res.status(502).json({ message: `Couldn't send the test email. ${hint}`, kind, detail: error.message });
   }
 
   res.status(200).json({ success: true, message: `Test email sent to ${req.user.email}` });

@@ -3,7 +3,10 @@ const { sendEmail } = require("../config/mailer");
 const { shouldEmail } = require("./notificationPrefs");
 const { buildNotificationEmail } = require("./emailTemplates");
 const { resolveNotificationLink } = require("./notificationLink");
+const { classifyMailError } = require("./mailDiagnostics");
 const logger = require("../config/logger");
+
+let warnedNotConfigured = false;
 
 // Decides whether a just-created notification should also go out by email,
 // and sends it. Returns a status string instead of throwing so callers (and
@@ -25,9 +28,13 @@ const sendNotificationEmail = async ({ userId, type, message, relatedTask = null
     });
 
     const result = await sendEmail({ to: user.email, subject, text, html });
+    if (!result.sent && !warnedNotConfigured) {
+      warnedNotConfigured = true; // once per process — don't spam the log on every notification
+      logger.warn("Notification email skipped: SMTP is not configured (set SMTP_HOST, SMTP_USER, SMTP_PASS, EMAIL_FROM). Further skips are not logged.");
+    }
     return result.sent ? "sent" : "skipped_not_configured";
   } catch (error) {
-    logger.error("Notification email failed", { type, userId: String(userId), message: error.message });
+    logger.error("Notification email failed", { type, userId: String(userId), message: error.message, hint: classifyMailError(error).hint });
     return "failed";
   }
 };
