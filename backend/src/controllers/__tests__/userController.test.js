@@ -66,10 +66,16 @@ describe("PATCH preferences", () => {
 describe("POST test-email", () => {
   const req = () => ({ user: { _id: `u${Math.random()}`, email: "sam@x.com", name: "Sam" } });
 
-  test("503s with setup guidance when SMTP isn't configured", async () => {
+  test("503s naming exactly which variables are missing (names only, never values)", async () => {
     mailer.isMailerConfigured.mockReturnValue(false);
+    const saved = { ...process.env };
+    ["SMTP_HOST", "SMTP_USER", "SMTP_PASS", "EMAIL_FROM"].forEach((k) => delete process.env[k]);
+    process.env.SMTP_HOST = "smtp.gmail.com";
     const res = await run(sendTestEmail, req());
+    Object.assign(process.env, saved);
     expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.json.mock.calls[0][0].missing).toEqual(["SMTP_USER", "SMTP_PASS", "EMAIL_FROM"]);
+    expect(res.json.mock.calls[0][0].message).toMatch(/Missing: SMTP_USER, SMTP_PASS, EMAIL_FROM/);
     expect(mailer.sendEmail).not.toHaveBeenCalled();
   });
 
@@ -89,11 +95,14 @@ describe("POST test-email", () => {
   });
 
   test("surfaces the real SMTP error to the user who asked, and lifts the cooldown", async () => {
-    mailer.sendEmail.mockRejectedValueOnce(new Error("Invalid login"));
+    mailer.sendEmail.mockRejectedValueOnce(Object.assign(new Error("Invalid login"), { code: "EAUTH" }));
     const r = req();
     const failed = await run(sendTestEmail, r);
     expect(failed.status).toHaveBeenCalledWith(502);
-    expect(failed.json.mock.calls[0][0].message).toContain("Invalid login");
+    const body = failed.json.mock.calls[0][0];
+    expect(body.message).toMatch(/App Password/); // plain-English next step
+    expect(body.kind).toBe("auth");
+    expect(body.detail).toContain("Invalid login"); // the raw reason is still available
 
     mailer.sendEmail.mockResolvedValue({ sent: true });
     const retry = await run(sendTestEmail, r);
