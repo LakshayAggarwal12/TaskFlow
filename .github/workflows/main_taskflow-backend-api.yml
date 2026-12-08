@@ -1,5 +1,4 @@
-```yaml
-name: Build and deploy Node.js app to Azure Web App - taskflow-backend-api
+name: Deploy TaskFlow Backend to Azure
 
 on:
   push:
@@ -7,22 +6,22 @@ on:
       - main
     paths:
       - 'backend/**'
-      - '.github/workflows/**'
+      - '.github/workflows/main_taskflow-backend-api.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
 
-    permissions:
-      contents: read
-      id-token: write
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22.x'
@@ -38,10 +37,9 @@ jobs:
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_D6D549B57C524DD9AE8FF5238C026B66 }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_D6B2338F40BF40ADB13BB78D4309AD54 }}
 
-      - name: Deploy to Azure Web App
+      - name: Deploy to Azure
         uses: azure/webapps-deploy@v3
         with:
           app-name: taskflow-backend-api
           slot-name: Production
           package: backend
-```
