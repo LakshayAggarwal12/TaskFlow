@@ -19,10 +19,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22.x'
 
@@ -31,7 +31,7 @@ jobs:
         run: npm install --omit=dev
 
       - name: Login to Azure
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_F93B77FCDF2E4D648E897DC264CC93ED }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_D6D549B57C524DD9AE8FF5238C026B66 }}
